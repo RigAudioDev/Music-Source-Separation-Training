@@ -16,7 +16,7 @@ import torch.nn as nn
 current_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(current_dir)
 
-from utils.audio_utils import normalize_audio, denormalize_audio, draw_spectrogram
+from utils.audio_utils import normalize_audio, denormalize_audio, draw_spectrogram, apply_mixture_consistency
 from utils.settings import get_model_from_config, parse_args_inference
 from utils.model_utils import bigshifts_wrapper
 from utils.model_utils import prefer_target_instrument, apply_tta, load_start_checkpoint, compile_model, half_model
@@ -162,6 +162,15 @@ def run_folder(
             if config.inference["normalize"] is True:
                 for key in waveforms_orig:
                     waveforms_orig[key] = denormalize_audio(waveforms_orig[key], norm_params)
+
+        mix_consistency = getattr(args, 'mix_consistency', None)
+        if mix_consistency:
+            waveforms_orig = apply_mixture_consistency(
+                waveforms_orig, mix_orig, method=mix_consistency,
+                sample_rate=sample_rate,
+                n_fft=2048, hop_length=512, device=device,
+            )
+            print(f'Applied mixture consistency: type={mix_consistency}')
 
         # Extract instrumental track if requested
         if args.extract_instrumental:
